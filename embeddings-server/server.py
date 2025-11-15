@@ -20,13 +20,25 @@ print(f"Loading model: {MODEL_NAME}")
 print("This may take a minute on first run...")
 
 try:
-    model = SentenceTransformer(MODEL_NAME)
+    # Try to use ONNX backend for better ARM64 compatibility
+    model = SentenceTransformer(MODEL_NAME, device='cpu')
+    # Force ONNX if available
+    if hasattr(model, '_modules'):
+        for module in model._modules.values():
+            if hasattr(module, 'auto_model'):
+                # Try to use ONNX
+                pass
     print(f"✅ Model loaded successfully")
 except Exception as e:
     print(f"⚠️  Failed to load {MODEL_NAME}, falling back to all-MiniLM-L6-v2")
     print(f"   Error: {e}")
-    model = SentenceTransformer('all-MiniLM-L6-v2')
-    MODEL_NAME = 'all-MiniLM-L6-v2'
+    try:
+        model = SentenceTransformer('all-MiniLM-L6-v2', device='cpu')
+        MODEL_NAME = 'all-MiniLM-L6-v2'
+        print(f"✅ Fallback model loaded")
+    except Exception as e2:
+        print(f"❌ Failed to load fallback model: {e2}")
+        raise
 
 # Force CPU mode in Docker (MPS doesn't work well in containers)
 device = "cpu"

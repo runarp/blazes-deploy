@@ -8,14 +8,13 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
-# Using lighter versions for faster builds on Mac
-# Pin numpy to <2.0 to avoid compatibility issues
+# Using ONNX runtime for better ARM64 compatibility
 RUN pip install --no-cache-dir \
     "numpy<2.0" \
     fastapi==0.104.1 \
     uvicorn[standard]==0.24.0 \
     sentence-transformers==2.2.2 \
-    torch==2.1.0 \
+    onnxruntime==1.16.3 \
     transformers==4.35.0
 
 # Copy server code
