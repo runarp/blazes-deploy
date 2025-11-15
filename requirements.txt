@@ -1,0 +1,3 @@
+# Requirements for deployment script
+paramiko==3.4.0
+

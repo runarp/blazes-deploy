@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.7.4
+    container_name: blaze-qdrant
+    platform: linux/amd64  # Qdrant works on ARM via emulation, or use linux/arm64 if available
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  embeddings:
+    # Using a simple OpenAI-compatible embeddings server
+    # For Mac ARM, we'll use a Python-based server that's easier to configure
+    # This is a placeholder - you may need to build a custom image or use a different service
+    build:
+      context: ./embeddings-server
+      dockerfile: Dockerfile
+    container_name: blaze-embeddings
+    platform: linux/arm64  # Native ARM support for Mac M1/M2/M3/M4
+    ports:
+      - "8081:8080"
+    environment:
+      - MODEL_NAME=all-MiniLM-L6-v2
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8080/health', timeout=5).raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    # Alternative: Use a pre-built image if available
+    # image: ghcr.io/ggerganov/llama.cpp:server-latest
+    # platform: linux/arm64
+    # command: ["--host", "0.0.0.0", "--port", "8080", "--model", "nomic-embed-text-v1", "--embedding"]
+
+  indexer:
+    build:
+      context: ./indexer
+      dockerfile: Dockerfile
+    container_name: blaze-indexer
+    command: ["python", "indexer.py"]
+    volumes:
+      - ${VAULT_PATH:-/data/obsidian/vault}:/vault:ro
+      - ./state:/app/state
+    environment:
+      - VAULT_ROOT=/vault
+      - QDRANT_URL=http://qdrant:6333
+      - QDRANT_COLLECTION=obsidian-notes
+      - EMBEDDINGS_URL=http://embeddings:8080/v1/embeddings
+    depends_on:
+      - qdrant
+      - embeddings
+    profiles:
+      - tools
+    # This service runs as a one-shot job, not a long-running service
+
+volumes:
+  qdrant_data:
+    driver: local
+
